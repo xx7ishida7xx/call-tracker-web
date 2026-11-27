@@ -168,6 +168,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     if (hasSearched) params.set("searched", "1");
     if (sp.company) params.set("company", sp.company);
     if (sp.phone_prefix) params.set("phone_prefix", sp.phone_prefix);
+    if (sp.subgenre) params.set("subgenre", sp.subgenre);
     if (sp.rep) params.set("rep", sp.rep);
     if (sp.credit_company) params.set("credit_company", sp.credit_company);
     if (sp.has_contact === "1") params.set("has_contact", "1");
@@ -285,6 +286,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <FilterGroup title="地域・業種">
             <MultiSelectFilter label="都道府県" name="pref" options={PREFECTURES} selected={prefList} />
             <MultiSelectFilter label="業種" name="genre" options={GENRES} selected={genreList} />
+            <label className="flex flex-col gap-1 text-[13.7px] font-semibold text-slate-500">
+              業種詳細（部分一致）
+              <input
+                type="text"
+                name="subgenre"
+                defaultValue={sp.subgenre}
+                placeholder="例：整骨、歯科、介護"
+                className={`w-48 ${inputCls}`}
+              />
+            </label>
           </FilterGroup>
 
           <FilterGroup title="参照元リスト">
@@ -594,6 +605,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <input type="hidden" name="searched" value="1" />
                 {sp.company && <input type="hidden" name="company" value={sp.company} />}
                 {sp.phone_prefix && <input type="hidden" name="phone_prefix" value={sp.phone_prefix} />}
+                {sp.subgenre && <input type="hidden" name="subgenre" value={sp.subgenre} />}
                 {sp.rep && <input type="hidden" name="rep" value={sp.rep} />}
                 {sp.credit_company && <input type="hidden" name="credit_company" value={sp.credit_company} />}
                 {sp.has_contact === "1" && <input type="hidden" name="has_contact" value="1" />}

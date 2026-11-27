@@ -11,6 +11,8 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 export type LeadSearchParams = {
   company?: string;
   phone_prefix?: string;
+  // 業種詳細（部分一致）。例：「整骨」と入れると「整体・整骨・鍼灸」なども出る
+  subgenre?: string;
   rep?: string;
   credit_company?: string;
   // 「担当者名あり」チェック（"1" のとき、担当者名（顧客側）が入力済みのリードだけに絞る）
@@ -121,6 +123,10 @@ export function applyLeadFilters<Q extends { eq: any; ilike: any; in: any; gte: 
   if (sp.phone_prefix && sp.phone_prefix.trim()) {
     const p = sp.phone_prefix.trim().replace(/[%,]/g, "");
     q = q.ilike("phone", `${p}%`);
+  }
+  if (sp.subgenre && sp.subgenre.trim()) {
+    const g = sp.subgenre.trim().replace(/[%,]/g, "");
+    q = q.ilike("subgenre", `%${g}%`);
   }
   if (sp.rep && sp.rep.trim()) {
     const r = sp.rep.trim().replace(/[%,]/g, "");
