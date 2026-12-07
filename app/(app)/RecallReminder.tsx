@@ -1,6 +1,7 @@
 "use client";
 
-// 次回架電予定（再コール含む）が近づいたら、担当者の画面上にポップアップで知らせるコンポーネント。
+// 次回架電予定（再コール含む）が近づいたら、その再コールを設定した人（最後にコールした人）の画面上に
+// ポップアップで知らせるコンポーネント。
 // ※ このアプリの画面を開いている間だけ動作する簡易的な仕組みです（ブラウザのプッシュ通知ではありません）。
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -55,19 +56,36 @@ export default function RecallReminder({ meId }: { meId: string }) {
       const now = Date.now();
       const from = new Date(now - GRACE_MS).toISOString();
       const to = new Date(now + LOOKAHEAD_MS).toISOString();
-      const { data, error } = await supabase
-        .from("leads")
-        .select("id, company, recall_at, recall_target")
-        .eq("assigned_to", meId)
+      // 通知を受け取るのは「その再コールを設定した人（最後にコールした人）」。
+      // リードの担当者（assigned_to）ではなく、通話記録の登録者（caller_id）で探す。
+      // 別の人が後から架電して再コールを設定し直した場合は、リード側の再コール日時が
+      // 変わるので、古い通話記録の分は通知しない（リード側の値と一致するものだけ拾う）。
+      const { data: callRows, error } = await supabase
+        .from("calls")
+        .select("recall_at, recall_target, lead:leads(id, company, recall_at)")
+        .eq("caller_id", meId)
         .not("recall_at", "is", null)
         .gte("recall_at", from)
         .lte("recall_at", to);
 
-      if (cancelled || error || !data) return;
+      if (cancelled || error || !callRows) return;
+
+      type CallRow = {
+        recall_at: string;
+        recall_target: string | null;
+        lead: { id: string; company: string; recall_at: string | null } | { id: string; company: string; recall_at: string | null }[] | null;
+      };
+      const data: ReminderLead[] = [];
+      for (const row of callRows as unknown as CallRow[]) {
+        const lead = Array.isArray(row.lead) ? row.lead[0] : row.lead;
+        if (!lead || !lead.recall_at) continue;
+        if (new Date(lead.recall_at).getTime() !== new Date(row.recall_at).getTime()) continue;
+        data.push({ id: lead.id, company: lead.company, recall_at: lead.recall_at, recall_target: row.recall_target });
+      }
 
       const seen = seenRef.current;
       const fresh: ReminderLead[] = [];
-      for (const lead of data as ReminderLead[]) {
+      for (const lead of data) {
         const key = `${lead.id}:${lead.recall_at}`;
         if (!seen.has(key)) {
           seen.add(key);
