@@ -98,6 +98,14 @@ export async function searchHojin(name: string, token: string): Promise<GbizHoji
   return json["hojin-infos"] ?? [];
 }
 
+export async function fetchDetail(corporateNumber: string, token: string): Promise<GbizHojin | null> {
+  const res = await fetch(`${BASE}/${encodeURIComponent(corporateNumber)}`, { headers: { "X-hojinInfo-api-token": token, Accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`gBizINFO HTTP ${res.status}`);
+  const json = (await res.json()) as { "hojin-infos"?: GbizHojin[] };
+  return json["hojin-infos"]?.[0] ?? null;
+}
+
 export async function checkLead(lead: LeadForGbiz, token: string): Promise<GbizResult> {
   if (!lead.company || !hasCorpForm(lead.company)) {
     return { status: "対象外", corporateNumber: "", location: "", note: "会社名に法人の種類(株式会社など)がないため、調べませんでした(個人店・屋号の可能性)。", fill: {} };
@@ -105,7 +113,26 @@ export async function checkLead(lead: LeadForGbiz, token: string): Promise<GbizR
   try {
     // 「株式会社」を除いた名前で検索する(部分一致。登録の表記ゆれで取りこぼさないため)
     const hits = await searchHojin(core(lead.company), token);
-    return decide(lead, hits);
+    const r = decide(lead, hits);
+    // 検索の結果には代表者・HPが入らないことがあるため、一致したときは法人番号で詳細を取り、足りない分を補う
+    if (r.status === "一致" && r.corporateNumber && ((!lead.rep_name && !r.fill.rep_name) || (!lead.url && !r.fill.url))) {
+      try {
+        const d = await fetchDetail(r.corporateNumber, token);
+        const done: string[] = [];
+        if (!lead.rep_name && !r.fill.rep_name && d?.representative_name) {
+          r.fill.rep_name = d.representative_name;
+          done.push("代表者");
+        }
+        if (!lead.url && !r.fill.url && d?.company_url) {
+          r.fill.url = d.company_url;
+          done.push("ホームページ");
+        }
+        if (done.length) r.note = r.note.replace(/^補完: ([^。]*)。/, (_m, g) => `補完: ${g}・${done.join("・")}。`);
+      } catch {
+        // 詳細の取得に失敗しても、一致(法人番号)の結果は残す
+      }
+    }
+    return r;
   } catch (e) {
     return { status: "取得失敗", corporateNumber: "", location: "", note: e instanceof Error ? e.message : "取得に失敗しました", fill: {} };
   }
