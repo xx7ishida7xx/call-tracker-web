@@ -677,3 +677,11 @@ IDを2番目の並び基準に追加して固定した（DBの変更なし）。
 - 診断レポートなどのHTMLファイルを添付できるように。HTMLはサイト内で直接表示せず、ダウンロードして開く形（署名付きURLにダウンロード指定を付ける）。
 - SQL：supabase/migrations/0036_attachments_allow_html.sql（バケット lead-attachments の許可形式に text/html を追加）。実行しないとHTMLのアップロードは拒否される。
 - 変更ファイル: app/(app)/leads/[id]/LeadDetailClient.tsx, app/(app)/leads/[id]/page.tsx
+
+
+## 2026-12-08 法人情報の補完(Gビズインフォ)
+- 管理者メニューに「法人情報の補完」(/gbiz-check)を追加。リードの会社名・都道府県・住所から、国の法人情報API(Gビズインフォ。経済産業省)を探し、**法人番号・代表者・ホームページ・所在地**を補完する。
+- 方針: 会社名と所在地(市区町村)の**両方が合う法人が1件に決まるときだけ**補完。すでに入っている値は上書きしない(空の欄だけ)。複数・見つからずは何も入れない。会社名に「株式会社」などがないもの(個人店)は「対象外」。
+- 追加の列(migration 0042): corporate_number / gbiz_status / gbiz_location / gbiz_note / gbiz_checked_at。
+- 環境変数 GBIZ_API_TOKEN(Vercel)が必要。値はコードにも記録にも書かない。出典は「Gビズインフォ」。
+- 使うまで: ①Supabaseで 0042 を実行 ②Vercelに GBIZ_API_TOKEN を追加して再デプロイ ③管理者メニューの「法人情報の補完」で、まず少数で試す。
