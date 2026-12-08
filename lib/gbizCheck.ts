@@ -128,8 +128,10 @@ export async function checkLead(lead: LeadForGbiz, token: string): Promise<GbizR
           done.push("ホームページ");
         }
         if (done.length) r.note = r.note.replace(/^補完: ([^。]*)。/, (_m, g) => `補完: ${g}・${done.join("・")}。`);
-      } catch {
-        // 詳細の取得に失敗しても、一致(法人番号)の結果は残す
+        else if (!lead.rep_name && !r.fill.rep_name) r.note += d ? "法人の詳細に、代表者の登録がありませんでした。" : "法人の詳細が見つかりませんでした。";
+      } catch (e) {
+        // 詳細の取得に失敗しても、一致(法人番号)の結果は残す。失敗はメモに残す(あとで数えられるように)
+        r.note += `法人の詳細の取得に失敗しました(${e instanceof Error ? e.message : "不明"})。`;
       }
     }
     return r;
