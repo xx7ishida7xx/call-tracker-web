@@ -108,7 +108,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   let roster: Profile[] = [];
   // 「担当者」「コール者」の選択肢。管理者は全員、それ以外（代理店のリーダー・担当者など）は
-  // 自分と、自分がリーダーを務めるメンバーだけ（自分の名前が出ないと再コールの検索ができないため）
+  // 自分・同じ会社/チームのメンバーだけ（自分の名前が出ないと再コールの検索ができないため）
   let filterRoster: Profile[] = [];
   {
     const { data: rosterData } = await supabase.from("profiles").select("*").order("role");
@@ -117,7 +117,18 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       roster = all;
       filterRoster = all;
     } else {
-      filterRoster = all.filter((p) => p.id === me.id || isLeaderOf(me.id, p));
+      // 自分・自分がリーダーのメンバーに加えて、同じ会社（org_name）の全員と、
+      // 同じリーダーの下にいる仲間・自分のリーダーも選べるようにする
+      const myself = all.find((p) => p.id === me.id) ?? me;
+      const myLeaders = new Set<string>(
+        [myself.team_lead_id, ...(myself.extra_team_lead_ids ?? [])].filter((x): x is string => !!x)
+      );
+      const myOrg = (myself.org_name ?? "").trim();
+      filterRoster = all.filter((p) => {
+        if (p.id === me.id || isLeaderOf(me.id, p) || myLeaders.has(p.id)) return true;
+        if (myOrg && (p.org_name ?? "").trim() === myOrg) return true;
+        return [p.team_lead_id, ...(p.extra_team_lead_ids ?? [])].some((x) => !!x && myLeaders.has(x));
+      });
       if (!filterRoster.some((p) => p.id === me.id)) filterRoster = [me, ...filterRoster];
     }
   }
