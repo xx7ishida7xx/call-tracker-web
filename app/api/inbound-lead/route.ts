@@ -12,12 +12,12 @@ import { normalizeJpPhone } from "@/lib/phone";
 // 同じ電話番号でも、ふつうのリード(販売店の担当かもしれない)には足さない(問い合わせの中身が販売店に見えてしまうため)。
 //   その場合は当社専用のリードを別に作り、custom.same_phone_leads に元のリードのIDを残す。
 // 登録したら、当社の社員全員の「メッセージ」に、新しいリードのお知らせを入れる(石田さん 20:37)。
-// 受け取る項目: company / contact_name / phone(必須)/ email / genre / subgenre / source / material / requested_at / tracking(広告の流入情報)
+// 受け取る項目: company / contact_name / phone(必須)/ email / url(無料診断のホームページ)/ genre / subgenre / source / material / requested_at / tracking(広告の流入情報)
 
 type Body = Record<string, unknown>;
 
 const LIMITS: Record<string, number> = {
-  company: 200, contact_name: 100, phone: 40, email: 254, genre: 60, subgenre: 60, source: 40, material: 200, requested_at: 40,
+  company: 200, contact_name: 100, phone: 40, email: 254, genre: 60, subgenre: 60, source: 40, material: 200, requested_at: 40, url: 500,
 };
 
 function str(b: Body, k: string): string {
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
     material: str(body, "material"),
     contact_name: str(body, "contact_name"),
     email: str(body, "email"),
+    url: str(body, "url"),
     requested_at: str(body, "requested_at") || new Date().toISOString(),
   };
   const track = tracking(body);
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
     company,
     phone,
     email: entry.email as string,
+    url: entry.url as string,
     genre: str(body, "genre"),
     subgenre: str(body, "subgenre"),
     contact_name: (entry.contact_name as string) || null,
