@@ -109,7 +109,8 @@ export default async function LeadDetailPage({
     .select("*")
     .eq("lead_id", id)
     .order("created_at", { ascending: true });
-  const rawComments = (commentRows as unknown as LeadComment[]) ?? [];
+  // 自動のお知らせ(書き手なし。新しいリードの通知を社員1人ずつに入れている)は、自分宛の1件だけ見せる(同じ文が人数分並ばないように)
+  const rawComments = ((commentRows as unknown as LeadComment[]) ?? []).filter((c) => c.author_id || c.to_profile_id === me.id);
   const nameIds = Array.from(
     new Set(rawComments.flatMap((c) => [c.author_id, c.to_profile_id]).filter((x): x is string => !!x))
   );
@@ -121,7 +122,7 @@ export default async function LeadDetailPage({
   const comments: LeadCommentView[] = rawComments.map((c) => ({
     id: c.id,
     author_id: c.author_id,
-    author_name: c.author_id ? (nameMap.get(c.author_id) ?? "不明なメンバー") : "不明なメンバー",
+    author_name: c.author_id ? (nameMap.get(c.author_id) ?? "不明なメンバー") : "お知らせ",
     to_profile_id: c.to_profile_id,
     to_name: c.to_profile_id ? (nameMap.get(c.to_profile_id) ?? "不明なメンバー") : null,
     body: c.body,
