@@ -53,7 +53,7 @@ export default async function MessagesPage() {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.7px] text-slate-500">
             {!r.read_at && <span className="rounded-full bg-orange-500 px-2 py-0.5 font-semibold text-white">未読</span>}
             <span className="font-semibold text-slate-800">{r.lead?.company || "（会社名未登録）"}</span>
-            <span>・{(r.author_id && authorNames.get(r.author_id)) || "不明なメンバー"}さんから</span>
+            <span>・{r.author_id ? `${authorNames.get(r.author_id) || "不明なメンバー"}さんから` : "お知らせ"}</span>
             <span>{formatDateTime(r.created_at)}</span>
           </div>
           <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-sm text-slate-700">{r.body}</p>
