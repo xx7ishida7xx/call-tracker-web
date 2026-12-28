@@ -29,6 +29,10 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
+  // 外部(SamuraiON)からのリード登録の受け口は、ログインではなく合言葉で守る(2026-12-28)
+  if (path.startsWith("/api/inbound-lead")) {
+    return response;
+  }
   // /auth/callback は招待メール等のリンクから未ログイン状態でアクセスされるため、
   // ログイン画面へのリダイレクト対象から除外する。
   // /forgot-password も、ログイン画面から「パスワードをお忘れですか？」で遷移する、
