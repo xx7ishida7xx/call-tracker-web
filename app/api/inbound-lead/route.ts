@@ -73,7 +73,12 @@ export async function POST(request: Request) {
   const track = tracking(body);
   if (Object.keys(track).length) entry.tracking = track;
   const supabase = createAdminClient();
-  const { data: found, error: findErr } = await supabase.from("leads").select("id, custom, internal_only").eq("phone", phone).limit(20);
+  // 削除済み(deleted_at あり)のリードは、同じ電話番号でも「ないもの」として扱う。
+  // 削除機能のSQL(0045)をまだ実行していない間は deleted_at の列が無いので、その場合は条件なしで探す
+  let { data: found, error: findErr } = await supabase.from("leads").select("id, custom, internal_only").eq("phone", phone).is("deleted_at", null).limit(20);
+  if (findErr) {
+    ({ data: found, error: findErr } = await supabase.from("leads").select("id, custom, internal_only").eq("phone", phone).limit(20));
+  }
   if (findErr) {
     return NextResponse.json({ ok: false, error: "lookup failed" }, { status: 500 });
   }

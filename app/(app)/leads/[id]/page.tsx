@@ -148,6 +148,7 @@ export default async function LeadDetailPage({
       prevId={adjacent?.prevId ?? null}
       nextId={adjacent?.nextId ?? null}
       queryString={queryString}
+      commentCount={rawComments.length}
       commentsSlot={
         <LeadComments
           leadId={id}

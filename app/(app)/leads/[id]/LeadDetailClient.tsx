@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import PhpInfo from "./PhpInfo";
 import { useRouter } from "next/navigation";
-import { updateLead, addCall, updateCall, deleteCall, addLeadAttachment, deleteLeadAttachment } from "@/app/actions";
+import { updateLead, addCall, updateCall, deleteCall, addLeadAttachment, deleteLeadAttachment, deleteLead } from "@/app/actions";
 import {
   nameFor,
   LEAD_STATUSES,
@@ -63,6 +63,7 @@ function toLocalDatetimeInputValue(iso: string | null): string {
 import { formatDateTime } from "@/lib/format";
 import {
   btnPrimaryCls,
+  btnSecondaryCls,
   btnSecondarySmCls,
   cardCls,
   errorCls,
@@ -117,6 +118,7 @@ export default function LeadDetailClient({
   nextId,
   queryString,
   commentsSlot,
+  commentCount = 0,
 }: {
   lead: Lead;
   calls: CallWithCaller[];
@@ -132,6 +134,8 @@ export default function LeadDetailClient({
   queryString: string;
   // 通話履歴の下に表示するコメント（チャット）欄。サーバー側（page.tsx）で作ったものを受け取る
   commentsSlot?: React.ReactNode;
+  // 削除の確認画面に出す、コメント(チャット)の件数
+  commentCount?: number;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -895,7 +899,95 @@ export default function LeadDetailClient({
           ))}
         </div>
       </section>
+
+      {isAdmin && (
+        <DeleteLeadSection
+          leadId={lead.id}
+          company={lead.company}
+          phone={lead.phone}
+          callCount={calls.length}
+          commentCount={commentCount}
+          attachmentCount={attachments.length}
+          listHref={listHref}
+        />
+      )}
     </div>
+  );
+}
+
+// リードの削除(オーナー・管理者だけ)。押すと、消える内容を見せて確認してから消す。30日のあいだは「削除済みリード」から戻せる
+function DeleteLeadSection({
+  leadId,
+  company,
+  phone,
+  callCount,
+  commentCount,
+  attachmentCount,
+  listHref,
+}: {
+  leadId: string;
+  company: string | null;
+  phone: string | null;
+  callCount: number;
+  commentCount: number;
+  attachmentCount: number;
+  listHref: string;
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function onDelete() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await deleteLead(leadId);
+        router.push(listHref);
+        router.refresh();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "削除に失敗しました。");
+      }
+    });
+  }
+
+  return (
+    <section className={`${cardCls} p-5`}>
+      <h2 className={sectionTitleCls}>このリードを削除する</h2>
+      {!open ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={() => setOpen(true)} className={btnSecondarySmCls}>
+            このリードを削除する
+          </button>
+          <span className="text-[13.7px] text-slate-400">削除してから30日のあいだは、管理者メニューの「削除済みリード」から戻せます。</span>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-col gap-3 rounded-xl border border-red-100 bg-red-50 p-4">
+          <p className="text-base font-semibold text-slate-900">
+            {company || "（会社名未登録）"}
+            {phone ? `（${phone}）` : ""} を削除します。
+          </p>
+          <p className="text-base text-slate-700">
+            通話 {callCount} 件・コメント {commentCount} 件・添付ファイル {attachmentCount} 件も、一緒に見えなくなります。
+            30日のあいだは「削除済みリード」から戻せます。30日たつと、完全に消えて戻せません。
+          </p>
+          {error && <p className={errorCls}>{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={onDelete}
+              disabled={isPending}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-base font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isPending ? "削除しています…" : "削除する"}
+            </button>
+            <button type="button" onClick={() => setOpen(false)} disabled={isPending} className={btnSecondaryCls}>
+              やめる
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

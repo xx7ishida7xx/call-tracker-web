@@ -382,6 +382,30 @@ export async function addLeadAttachment(leadId: string, formData: FormData) {
   revalidatePath(`/leads/${leadId}`);
 }
 
+// リードを削除する(戻せる削除。オーナー・管理者だけ)。30日のあいだは「削除済み」から戻せる
+export async function deleteLead(leadId: string) {
+  const supabase = await createClient();
+  const me = await getCurrentProfile();
+  if (!me) throw new Error("ログインが必要です。");
+  if (!canManageMembers(me)) throw new Error("リードを削除できるのは、オーナーと管理者だけです。");
+  const { error } = await supabase.rpc("soft_delete_lead", { p_id: leadId });
+  if (error) throw new Error(error.message);
+  revalidatePath("/leads");
+  revalidatePath("/deleted-leads");
+}
+
+// 削除済みのリードを元に戻す(オーナー・管理者だけ)
+export async function restoreLead(leadId: string) {
+  const supabase = await createClient();
+  const me = await getCurrentProfile();
+  if (!me) throw new Error("ログインが必要です。");
+  if (!canManageMembers(me)) throw new Error("リードを戻せるのは、オーナーと管理者だけです。");
+  const { error } = await supabase.rpc("restore_lead", { p_id: leadId });
+  if (error) throw new Error(error.message);
+  revalidatePath("/leads");
+  revalidatePath("/deleted-leads");
+}
+
 export async function deleteLeadAttachment(attachmentId: string, leadId: string) {
   const supabase = await createClient();
   const me = await getCurrentProfile();
